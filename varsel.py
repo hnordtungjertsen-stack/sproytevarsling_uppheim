@@ -17,10 +17,9 @@ LAT = 60.2757
 LON = 5.9985
 DEFAULT_HOYDE_MOH = 34
 
-# Terskelverdier
 MAX_VIND = 3.0
 MIN_NEDBOR = 0.5
-MIN_TEMP_SKURV = 6.5  # Hindrer falske varsler ved kald vårnedbør
+MIN_TEMP_SKURV = 6.5
 # ------------------------------------------------
 
 
@@ -104,7 +103,7 @@ def analyser_skurv(ts):
 
         ok_tid = 6 <= tid.hour <= 22
         if regn_start is None and nedbor == 0 and vind <= MAX_VIND and temp >= 6 and ok_tid:
-            vinduer.append(f"{tid.strftime('%a %H:%M')} ({vind} m/s)")
+            vinduer.append(f"{tid.strftime('%a %H:%M')} ({vind} m/s, {temp}C)")
 
     risiko = "LAV"
     if vate >= 6:
@@ -115,7 +114,7 @@ def analyser_skurv(ts):
             elif vate >= 8:
                 risiko = f"MODERAT ({vate}t fukt, snitt {snitt:.1f}C)"
 
-    return risiko, regn_start, vinduer[:4]
+    return risiko, regn_start, vinduer
 
 
 def vurder_moll(obs):
@@ -161,7 +160,23 @@ def main():
     moll = vurder_moll(obs)
 
     regn_str = regn_tid.strftime("%A kl. %H:%M") if regn_tid else "Ingen regn neste 48t"
-    vindu_str = "\n- ".join(vinduer) if vinduer else "Ingen vinduer funnet"
+    vindu_str = "\n- ".join(vinduer[:4]) if vinduer else "Ingen vinduer funnet"
+
+    # Lagre status.json til mobilappen
+    status_data = {
+        "oppdatert": datetime.now().strftime("%d.%m.%Y kl. %H:%M"),
+        "temp_na": temp_na,
+        "vind_na": vind_na,
+        "skurv_risiko": risiko,
+        "beskyttet": beskyttet,
+        "beskyttelse_tekst": besk_tekst,
+        "forste_regn": regn_str,
+        "sproytevinduer": vinduer[:8],
+        "moll_status": moll,
+        "vips_status": vips
+    }
+    with open("status.json", "w", encoding="utf-8") as f:
+        json.dump(status_data, f, ensure_ascii=False, indent=2)
 
     melding = (
         f"Vaer na ved Uppheim: {temp_na}C, vind {vind_na} m/s\n\n"
