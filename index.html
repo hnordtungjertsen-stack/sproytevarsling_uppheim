@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1b4332" />
+  <title>Sprøytevarsling Uppheim</title>
+  <style>
+    :root {
+      --bg: #f4f6f4;
+      --card: #ffffff;
+      --primary: #1b4332;
+      --accent: #2d6a4f;
+      --text: #1f2933;
+      --muted: #616e7c;
+      --ok: #2b8a3e;
+      --warn: #d97706;
+      --danger: #c92a2a;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; max-width: 540px; margin-inline: auto; }
+    header { background: var(--primary); color: white; padding: 18px; border-radius: 14px; margin-bottom: 14px; }
+    header h1 { margin: 0 0 4px 0; font-size: 1.3rem; }
+    header p { margin: 0; font-size: 0.85rem; opacity: 0.85; }
+    .card { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+    .card h2 { margin: 0 0 10px 0; font-size: 1rem; color: var(--primary); display: flex; justify-content: space-between; align-items: center; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; color: white; background: var(--ok); }
+    .badge.warn { background: var(--warn); }
+    .badge.danger { background: var(--danger); }
+    .row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #eef1ee; font-size: 0.92rem; }
+    .row:last-child { border-bottom: none; }
+    .label { color: var(--muted); }
+    .val { font-weight: 600; text-align: right; }
+    ul { margin: 6px 0 0 0; padding-left: 18px; font-size: 0.9rem; }
+    li { margin-bottom: 4px; }
+    button { width: 100%; background: var(--accent); color: white; border: none; padding: 12px; border-radius: 10px; font-size: 0.95rem; font-weight: 600; cursor: pointer; margin-top: 8px; }
+    button.secondary { background: #e9ecef; color: var(--text); margin-top: 6px; }
+    .hint { font-size: 0.8rem; color: var(--muted); margin-top: 8px; line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🍏 Sprøytevarsling Uppheim</h1>
+    <p id="oppdatert">Laster ferske data...</p>
+  </header>
+
+  <div class="card">
+    <h2>Epleskurv (48t) <span id="skurv-badge" class="badge">LAV</span></h2>
+    <div class="row"><span class="label">Vær nå:</span><span class="val" id="vaer-na">-</span></div>
+    <div class="row"><span class="label">Risikovurdering:</span><span class="val" id="skurv-risiko">-</span></div>
+    <div class="row"><span class="label">Feltbeskyttelse:</span><span class="val" id="beskyttelse">-</span></div>
+    <div class="row"><span class="label">Første regn:</span><span class="val" id="forste-regn">-</span></div>
+  </div>
+
+  <div class="card">
+    <h2>Beste sprøytevinduer før regn</h2>
+    <ul id="vindu-liste"><li>Laster...</li></ul>
+  </div>
+
+  <div class="card">
+    <h2>Rognebærmøll & VIPS</h2>
+    <div class="row"><span class="label">Rognebærmøll:</span><span class="val" id="moll-status">-</span></div>
+    <div class="row"><span class="label">VIPS Kvam (5227):</span><span class="val" id="vips-status">-</span></div>
+  </div>
+
+  <div class="card">
+    <h2>Feltlogg (observasjoner.json)</h2>
+    <div class="row"><span class="label">Siste sprøyting:</span><span class="val" id="obs-dato">-</span></div>
+    <div class="row"><span class="label">Middeltype:</span><span class="val" id="obs-type">-</span></div>
+    <div class="row"><span class="label">Feromonfeller (snitt/uke):</span><span class="val" id="obs-feller">-</span></div>
+    <div class="row"><span class="label">Rognebærsetting:</span><span class="val" id="obs-rogn">-</span></div>
+    <button onclick="oppdaterFeltlogg()">Oppdater sprøyting / feller i GitHub</button>
+    <button class="secondary" onclick="lastData()">Oppdater visning nå</button>
+    <p class="hint">Tips: Trykk på menyen (⋮) i Chrome og velg <strong>«Legg til på startskjermen»</strong> for å installere som app.</p>
+  </div>
+
+  <script>
+    const REPO_URL = "https://github.com/hnordtungjertsen-stack/sproytevarsling-uppheim/edit/main/observasjoner.json";
+
+    function oppdaterFeltlogg() {
+      window.open(REPO_URL, "_blank");
+    }
+
+    async function lastData() {
+      try {
+        const ts = Date.now();
+        const [statusRes, obsRes] = await Promise.all([
+          fetch(`status.json?t=${ts}`),
+          fetch(`observasjoner.json?t=${ts}`)
+        ]);
+
+        if (statusRes.ok) {
+          const s = await statusRes.json();
+          document.getElementById("oppdatert").textContent = `Oppdatert: ${s.oppdatert} • Haukåsvegen 13 (34 moh)`;
+          document.getElementById("vaer-na").textContent = `${s.temp_na}°C, vind ${s.vind_na} m/s`;
+          document.getElementById("skurv-risiko").textContent = s.skurv_risiko;
+          document.getElementById("beskyttelse").textContent = s.beskyttelse_tekst;
+          document.getElementById("forste-regn").textContent = s.forste_regn;
+          document.getElementById("moll-status").textContent = s.moll_status;
+          document.getElementById("vips-status").textContent = s.vips_status;
+
+          const badge = document.getElementById("skurv-badge");
+          if (s.skurv_risiko.includes("HOY")) {
+            badge.textContent = "HØY";
+            badge.className = "badge danger";
+          } else if (s.skurv_risiko.includes("MODERAT")) {
+            badge.textContent = "MODERAT";
+            badge.className = "badge warn";
+          } else {
+            badge.textContent = "LAV";
+            badge.className = "badge";
+          }
+
+          const ul = document.getElementById("vindu-liste");
+          ul.innerHTML = "";
+          if (s.sproytevinduer && s.sproytevinduer.length > 0) {
+            s.sproytevinduer.forEach(v => {
+              const li = document.createElement("li");
+              li.textContent = v;
+              ul.appendChild(li);
+            });
+          } else {
+            ul.innerHTML = "<li>Ingen rolige dag/kveldsvinduer før regn</li>";
+          }
+        }
+
+        if (obsRes.ok) {
+          const o = await obsRes.json();
+          document.getElementById("obs-dato").textContent = o.siste_sproyting_dato;
+          document.getElementById("obs-type").textContent = o.sproytemiddel_type;
+          document.getElementById("obs-feller").textContent = o.feromonfelle_snitt_per_uke;
+          document.getElementById("obs-rogn").textContent = o.rognebaer_setting;
+        }
+      } catch (err) {
+        document.getElementById("oppdatert").textContent = "Venter på første kjøring av varsel.py...";
+      }
+    }
+
+    lastData();
+  </script>
+</body>
+</html>
