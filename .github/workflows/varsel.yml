@@ -1,0 +1,24 @@
+name: Sprøytevarsling Uppheim
+
+on:
+  schedule:
+    - cron: '0 4,10,16 * * *' # Kl. 06:00, 12:00 og 18:00 norsk sommertid
+  workflow_dispatch:          # Gir deg en knapp for manuell kjøring når som helst
+
+jobs:
+  kjor-varsel:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hent kode
+        uses: actions/checkout@v4
+
+      - name: Sett opp Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Installer pakker
+        run: pip install requests
+
+      - name: Kjør Sprøytevarsling Uppheim
+        run: python varsel.py
