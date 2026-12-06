@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#1b4332" />
   <title>Sprøytevarsling Uppheim</title>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <style>
     :root {
       --bg: #f4f6f4;
@@ -182,100 +182,104 @@
     }
 
     function tegnGraf(grafData) {
-      if (!grafData || grafData.length === 0) return;
-      const ctx = document.getElementById("vaerGraf").getContext("2d");
-      if (chartInstance) chartInstance.destroy();
+   if (!grafData || grafData.length === 0) return;
+   const ctx = document.getElementById("vaerGraf").getContext("2d");
+   if (chartInstance) chartInstance.destroy();
 
-      const labels = grafData.map(d => d.tid);
-      const temps = grafData.map(d => d.temp);
-      const vind = grafData.map(d => d.vind);
-      const nedbor = grafData.map(d => d.nedbor);
-      const vindGrense = grafData.map(() => 3.0);
+   const labels = grafData.map(d => d.tid);
+   const temps = grafData.map(d => d.temp);
+   const vind = grafData.map(d => d.vind);
+   const nedbor = grafData.map(d => d.nedbor);
+   const vindGrense = grafData.map(() => 3.0);
 
-      // Plugin for å tegne grønn bakgrunn bak godkjente sprøytevinduer
-      const vinduPlugin = {
-        id: "vinduBakgrunn",
-        beforeDraw(chart) {
-          const { ctx, chartArea: { top, bottom }, scales: { x } } = chart;
-          ctx.save();
-          ctx.fillStyle = "rgba(43, 138, 62, 0.16)";
-          const bredde = x.width / grafData.length;
-          grafData.forEach((d, i) => {
-            if (d.godkjent) {
-              const xPos = x.getPixelForIndex(i) - bredde / 2;
-              ctx.fillRect(xPos, top, bredde, bottom - top);
-            }
-          });
-          ctx.restore();
-        }
-      };
+   const vinduPlugin = {
+     id: "vinduBakgrunn",
+     beforeDatasetsDraw(chart) {
+       const { ctx, chartArea, scales: { x } } = chart;
+       if (!chartArea) return;
+       ctx.save();
+       ctx.fillStyle = "rgba(43, 138, 62, 0.18)";
+       const bredde = (chartArea.right - chartArea.left) / grafData.length;
+       grafData.forEach((d, i) => {
+         if (d.godkjent) {
+           const xPos = x.getPixelForValue(i) - bredde / 2;
+           const startX = Math.max(chartArea.left, xPos);
+           const sluttX = Math.min(chartArea.right, xPos + bredde);
+           if (sluttX > startX) {
+             ctx.fillRect(startX, chartArea.top, sluttX - startX, chartArea.bottom - chartArea.top);
+           }
+         }
+       });
+       ctx.restore();
+     }
+   };
 
-      chartInstance = new Chart(ctx, {
-        data: {
-          labels,
-          datasets: [
-            {
-              type: "bar",
-              label: "Nedbør (mm)",
-              data: nedbor,
-              backgroundColor: "rgba(37, 99, 235, 0.55)",
-              yAxisID: "y",
-              order: 3
-            },
-            {
-              type: "line",
-              label: "Vind (m/s)",
-              data: vind,
-              borderColor: "#ea580c",
-              backgroundColor: "#ea580c",
-              borderWidth: 2,
-              pointRadius: 0,
-              tension: 0.3,
-              yAxisID: "y",
-              order: 2
-            },
-            {
-              type: "line",
-              label: "Maks vind (3 m/s)",
-              data: vindGrense,
-              borderColor: "rgba(234, 88, 12, 0.45)",
-              borderDash: [4, 4],
-              borderWidth: 1.5,
-              pointRadius: 0,
-              yAxisID: "y",
-              order: 4
-            },
-            {
-              type: "line",
-              label: "Temp (°C)",
-              data: temps,
-              borderColor: "#1b4332",
-              backgroundColor: "#1b4332",
-              borderWidth: 2,
-              pointRadius: 0,
-              tension: 0.3,
-              yAxisID: "y1",
-              order: 1
-            }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          interaction: { mode: "index", intersect: false },
-          plugins: {
-            legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } }
-          },
-          scales: {
-            x: { ticks: { maxTicksLimit: 8, font: { size: 10 } } },
-            y: { position: "left", beginAtZero: true, title: { display: true, text: "mm / m/s", font: { size: 10 } } },
-            y1: { position: "right", grid: { drawOnChartArea: false }, title: { display: true, text: "°C", font: { size: 10 } } }
-          }
-        },
-        plugins: [vinduPlugin]
-      });
-    }
-
+   chartInstance = new Chart(ctx, {
+     type: "bar",
+     data: {
+       labels,
+       datasets: [
+         {
+           type: "bar",
+           label: "Nedbør (mm)",
+           data: nedbor,
+           backgroundColor: "rgba(37, 99, 235, 0.55)",
+           yAxisID: "y",
+           order: 3
+         },
+         {
+           type: "line",
+           label: "Vind (m/s)",
+           data: vind,
+           borderColor: "#ea580c",
+           backgroundColor: "#ea580c",
+           borderWidth: 2,
+           pointRadius: 0,
+           tension: 0.3,
+           yAxisID: "y",
+           order: 2
+         },
+         {
+           type: "line",
+           label: "Maks vind (3 m/s)",
+           data: vindGrense,
+           borderColor: "rgba(234, 88, 12, 0.45)",
+           borderDash: [4, 4],
+           borderWidth: 1.5,
+           pointRadius: 0,
+           yAxisID: "y",
+           order: 4
+         },
+         {
+           type: "line",
+           label: "Temp (°C)",
+           data: temps,
+           borderColor: "#1b4332",
+           backgroundColor: "#1b4332",
+           borderWidth: 2,
+           pointRadius: 0,
+           tension: 0.3,
+           yAxisID: "y1",
+           order: 1
+         }
+       ]
+     },
+     options: {
+       responsive: true,
+       maintainAspectRatio: false,
+       interaction: { mode: "index", intersect: false },
+       plugins: {
+         legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } }
+       },
+       scales: {
+         x: { ticks: { maxTicksLimit: 8, font: { size: 10 } } },
+         y: { position: "left", beginAtZero: true, title: { display: true, text: "mm / m/s", font: { size: 10 } } },
+         y1: { position: "right", grid: { drawOnChartArea: false }, title: { display: true, text: "°C", font: { size: 10 } } }
+       }
+     },
+     plugins: [vinduPlugin]
+   });
+ }
     async function lastData() {
       try {
         const ts = Date.now();
