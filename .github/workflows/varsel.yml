@@ -26,10 +26,4 @@ jobs:
       - name: Kjør Sprøytevarsling Uppheim
         run: python varsel.py
 
-      - name: Lagre oppdatert status til appen
-        run: |
-          git config user.name "Sprøytevarsling Bot"
-          git config user.email "bot@uppheim.no"
-          git add status.json
-          git commit -m "Oppdatert status.json" || exit 0
-          git push
+      
