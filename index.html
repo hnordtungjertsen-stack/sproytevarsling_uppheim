@@ -75,7 +75,9 @@
   </div>
 
   <script>
-    const REPO_URL = "https://github.com/hnordtungjertsen-stack/sproytevarsling-uppheim/edit/main/observasjoner.json";
+const user = window.location.hostname.split(".")[0];
+const repo = window.location.pathname.split("/").filter(Boolean)[0];
+const REPO_URL = `https://github.com/${user}/${repo}/edit/main/observasjoner.json`;
 
     function oppdaterFeltlogg() {
       window.open(REPO_URL, "_blank");
