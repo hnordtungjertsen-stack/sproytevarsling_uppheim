@@ -16,6 +16,7 @@
       --ok: #2b8a3e;
       --warn: #d97706;
       --danger: #c92a2a;
+      --border: #d9e2ec;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; max-width: 540px; margin-inline: auto; }
@@ -23,19 +24,29 @@
     header h1 { margin: 0 0 4px 0; font-size: 1.3rem; }
     header p { margin: 0; font-size: 0.85rem; opacity: 0.85; }
     .card { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
-    .card h2 { margin: 0 0 10px 0; font-size: 1rem; color: var(--primary); display: flex; justify-content: space-between; align-items: center; }
+    .card h2 { margin: 0 0 12px 0; font-size: 1.02rem; color: var(--primary); display: flex; justify-content: space-between; align-items: center; }
     .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; color: white; background: var(--ok); }
     .badge.warn { background: var(--warn); }
     .badge.danger { background: var(--danger); }
-    .row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #eef1ee; font-size: 0.92rem; }
+    .row { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #eef1ee; font-size: 0.92rem; }
     .row:last-child { border-bottom: none; }
     .label { color: var(--muted); }
     .val { font-weight: 600; text-align: right; }
     ul { margin: 6px 0 0 0; padding-left: 18px; font-size: 0.9rem; }
     li { margin-bottom: 4px; }
-    button { width: 100%; background: var(--accent); color: white; border: none; padding: 12px; border-radius: 10px; font-size: 0.95rem; font-weight: 600; cursor: pointer; margin-top: 8px; }
-    button.secondary { background: #e9ecef; color: var(--text); margin-top: 6px; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    input, select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.95rem; background: #fff; color: var(--text); }
+    .date-row { display: flex; gap: 8px; }
+    .date-row input { flex: 1; }
+    .date-row button { width: auto; margin-top: 0; padding: 10px 14px; background: #e9ecef; color: var(--text); font-size: 0.85rem; white-space: nowrap; }
+    button { width: 100%; background: var(--accent); color: white; border: none; padding: 13px; border-radius: 10px; font-size: 0.95rem; font-weight: 600; cursor: pointer; margin-top: 6px; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    button.secondary { background: #e9ecef; color: var(--text); margin-top: 8px; }
+    .status-msg { margin-top: 10px; font-size: 0.88rem; font-weight: 600; text-align: center; }
     .hint { font-size: 0.8rem; color: var(--muted); margin-top: 8px; line-height: 1.4; }
+    details { margin-top: 12px; border-top: 1px solid #eef1ee; padding-top: 10px; }
+    summary { font-size: 0.85rem; color: var(--muted); cursor: pointer; font-weight: 600; }
   </style>
 </head>
 <body>
@@ -64,23 +75,86 @@
   </div>
 
   <div class="card">
-    <h2>Feltlogg (observasjoner.json)</h2>
-    <div class="row"><span class="label">Siste sprøyting:</span><span class="val" id="obs-dato">-</span></div>
-    <div class="row"><span class="label">Middeltype:</span><span class="val" id="obs-type">-</span></div>
-    <div class="row"><span class="label">Feromonfeller (snitt/uke):</span><span class="val" id="obs-feller">-</span></div>
-    <div class="row"><span class="label">Rognebærsetting:</span><span class="val" id="obs-rogn">-</span></div>
-    <button onclick="oppdaterFeltlogg()">Oppdater sprøyting / feller i GitHub</button>
+    <h2>Oppdater feltlogg</h2>
+
+    <div class="field">
+      <label for="inp-dato">Siste sprøyting mot skurv</label>
+      <div class="date-row">
+        <input type="date" id="inp-dato" />
+        <button type="button" onclick="settIDag()">I dag</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="inp-type">Type sprøytemiddel</label>
+      <select id="inp-type">
+        <option value="kontakt">Kontaktvirkende (ca. 7 dager beskyttelse)</option>
+        <option value="systemisk">Systemisk (ca. 10 dager beskyttelse)</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="inp-feller">Feromonfeller (snitt antall møll per uke)</label>
+      <input type="number" id="inp-feller" min="0" step="1" placeholder="0" />
+    </div>
+
+    <div class="field">
+      <label for="inp-rogn">Rognebærsetting i terrenget</label>
+      <select id="inp-rogn">
+        <option value="ukjent">Ukjent (ikke vurdert ennå)</option>
+        <option value="lite">Lite rogn (høy fare for angrep på eple)</option>
+        <option value="middels">Middels rogn</option>
+        <option value="mye">Mye rogn</option>
+      </select>
+    </div>
+
+    <button id="lagre-btn" onclick="lagreFeltlogg()">Lagre endringer</button>
+    <div id="lagre-status" class="status-msg"></div>
+
+    <details id="token-box">
+      <summary>⚙️ Innstillinger (GitHub-nøkkel for lagring)</summary>
+      <div class="field" style="margin-top: 10px;">
+        <label for="inp-token">Personal Access Token (lagres kun på denne mobilen)</label>
+        <input type="password" id="inp-token" placeholder="github_pat_..." onchange="lagreToken()" />
+      </div>
+      <p class="hint">Nøkkelen må ha <strong>Contents: Read and write</strong> på dette repositoryet. Når du lagrer, oppdateres <code>observasjoner.json</code> direkte.</p>
+    </details>
+
     <button class="secondary" onclick="lastData()">Oppdater visning nå</button>
-    <p class="hint">Tips: Trykk på menyen (⋮) i Chrome og velg <strong>«Legg til på startskjermen»</strong> for å installere som app.</p>
   </div>
 
   <script>
-const user = window.location.hostname.split(".")[0];
-const repo = window.location.pathname.split("/").filter(Boolean)[0];
-const REPO_URL = `https://github.com/${user}/${repo}/edit/main/observasjoner.json`;
+    const user = window.location.hostname.split(".")[0];
+    const repo = window.location.pathname.split("/").filter(Boolean)[0];
+    const API_URL = `https://api.github.com/repos/${user}/${repo}/contents/observasjoner.json`;
+    const WORKFLOW_URL = `https://api.github.com/repos/${user}/${repo}/actions/workflows/varsel.yml/dispatches`;
 
-    function oppdaterFeltlogg() {
-      window.open(REPO_URL, "_blank");
+    let gjeldendeObs = {
+      gaard: "Uppheim",
+      hoyde_moh: 34,
+      siste_sproyting_dato: "2027-04-01",
+      sproytemiddel_type: "kontakt",
+      feromonfelle_snitt_per_uke: 0,
+      rognebaer_setting: "ukjent"
+    };
+
+    function settIDag() {
+      const iDag = new Date().toISOString().split("T")[0];
+      document.getElementById("inp-dato").value = iDag;
+    }
+
+    function lagreToken() {
+      const val = document.getElementById("inp-token").value.trim();
+      localStorage.setItem("uppheim_gh_token", val);
+    }
+
+    function lastToken() {
+      const lagret = localStorage.getItem("uppheim_gh_token") || "";
+      document.getElementById("inp-token").value = lagret;
+      if (!lagret) {
+        document.getElementById("token-box").open = true;
+      }
+      return lagret;
     }
 
     async function lastData() {
@@ -128,16 +202,93 @@ const REPO_URL = `https://github.com/${user}/${repo}/edit/main/observasjoner.jso
 
         if (obsRes.ok) {
           const o = await obsRes.json();
-          document.getElementById("obs-dato").textContent = o.siste_sproyting_dato;
-          document.getElementById("obs-type").textContent = o.sproytemiddel_type;
-          document.getElementById("obs-feller").textContent = o.feromonfelle_snitt_per_uke;
-          document.getElementById("obs-rogn").textContent = o.rognebaer_setting;
+          gjeldendeObs = o;
+          document.getElementById("inp-dato").value = o.siste_sproyting_dato || "";
+          document.getElementById("inp-type").value = o.sproytemiddel_type || "kontakt";
+          document.getElementById("inp-feller").value = o.feromonfelle_snitt_per_uke ?? 0;
+          document.getElementById("inp-rogn").value = o.rognebaer_setting || "ukjent";
         }
       } catch (err) {
         document.getElementById("oppdatert").textContent = "Venter på første kjøring av varsel.py...";
       }
     }
 
+    async function lagreFeltlogg() {
+      const token = document.getElementById("inp-token").value.trim();
+      const statusEl = document.getElementById("lagre-status");
+      const btn = document.getElementById("lagre-btn");
+
+      if (!token) {
+        document.getElementById("token-box").open = true;
+        statusEl.style.color = "#c92a2a";
+        statusEl.textContent = "Lim inn GitHub-nøkkelen i feltet under først.";
+        return;
+      }
+
+      lagreToken();
+      btn.disabled = true;
+      statusEl.style.color = "#616e7c";
+      statusEl.textContent = "Lagrer til GitHub...";
+
+      try {
+        // 1. Hent nåværende fil-SHA fra GitHub
+        const getRes = await fetch(API_URL, {
+          headers: { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json" }
+        });
+        if (!getRes.ok) throw new Error("Kunne ikke lese fil (sjekk at nøkkelen har Contents-tilgang).");
+        const fileData = await getRes.json();
+
+        // 2. Bygg oppdatert JSON
+        const nyObs = {
+          ...gjeldendeObs,
+          siste_sproyting_dato: document.getElementById("inp-dato").value,
+          sproytemiddel_type: document.getElementById("inp-type").value,
+          feromonfelle_snitt_per_uke: Number(document.getElementById("inp-feller").value) || 0,
+          rognebaer_setting: document.getElementById("inp-rogn").value
+        };
+
+        const jsonStr = JSON.stringify(nyObs, null, 2);
+        const encoded = btoa(unescape(encodeURIComponent(jsonStr)));
+
+        // 3. Lagre oppdatert observasjoner.json
+        const putRes = await fetch(API_URL, {
+          method: "PUT",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            message: "Oppdatert feltlogg fra mobilapp",
+            content: encoded,
+            sha: fileData.sha
+          })
+        });
+
+        if (!putRes.ok) throw new Error("Lagring feilet (sjekk at nøkkelen har Read and write på Contents).");
+
+        // 4. Prøv å starte ny beregning i bakgrunnen (hvis Actions-tillatelse er gitt)
+        fetch(WORKFLOW_URL, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ ref: "main" })
+        }).catch(() => {});
+
+        statusEl.style.color = "#2b8a3e";
+        statusEl.textContent = "Lagret! Ny beregning starter i bakgrunnen (tar ca. 20 sek).";
+      } catch (err) {
+        statusEl.style.color = "#c92a2a";
+        statusEl.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    lastToken();
     lastData();
   </script>
 </body>
