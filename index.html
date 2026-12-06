@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#1b4332" />
   <title>Sprøytevarsling Uppheim</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     :root {
       --bg: #f4f6f4;
@@ -19,21 +20,24 @@
       --border: #d9e2ec;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; max-width: 540px; margin-inline: auto; }
-    header { background: var(--primary); color: white; padding: 18px; border-radius: 14px; margin-bottom: 14px; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; max-width: 580px; margin-inline: auto; }
+    header { background: var(--primary); color: white; padding: 18px; border-radius: 14px; margin-bottom: 12px; }
     header h1 { margin: 0 0 4px 0; font-size: 1.3rem; }
-    header p { margin: 0; font-size: 0.85rem; opacity: 0.85; }
+    header p { margin: 0; font-size: 0.85rem; opacity: 0.88; }
+    .alert-frost { background: #c92a2a; color: white; padding: 12px 16px; border-radius: 12px; margin-bottom: 12px; font-weight: 700; display: none; }
     .card { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
-    .card h2 { margin: 0 0 12px 0; font-size: 1.02rem; color: var(--primary); display: flex; justify-content: space-between; align-items: center; }
+    .card h2 { margin: 0 0 10px 0; font-size: 1.02rem; color: var(--primary); display: flex; justify-content: space-between; align-items: center; }
     .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; color: white; background: var(--ok); }
     .badge.warn { background: var(--warn); }
     .badge.danger { background: var(--danger); }
-    .row { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #eef1ee; font-size: 0.92rem; }
+    .row { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid #eef1ee; font-size: 0.9rem; }
     .row:last-child { border-bottom: none; }
     .label { color: var(--muted); }
     .val { font-weight: 600; text-align: right; }
-    ul { margin: 6px 0 0 0; padding-left: 18px; font-size: 0.9rem; }
-    li { margin-bottom: 4px; }
+    .chart-wrap { position: relative; height: 240px; width: 100%; margin-top: 6px; }
+    .legend-note { font-size: 0.78rem; color: var(--muted); margin-top: 8px; }
+    ul { margin: 6px 0 0 0; padding-left: 18px; font-size: 0.88rem; }
+    li { margin-bottom: 5px; }
     .field { margin-bottom: 12px; }
     .field label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
     input, select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.95rem; background: #fff; color: var(--text); }
@@ -45,6 +49,7 @@
     button.secondary { background: #e9ecef; color: var(--text); margin-top: 8px; }
     .status-msg { margin-top: 10px; font-size: 0.88rem; font-weight: 600; text-align: center; }
     .hint { font-size: 0.8rem; color: var(--muted); margin-top: 8px; line-height: 1.4; }
+    a { color: var(--accent); font-weight: 600; }
     details { margin-top: 12px; border-top: 1px solid #eef1ee; padding-top: 10px; }
     summary { font-size: 0.85rem; color: var(--muted); cursor: pointer; font-weight: 600; }
   </style>
@@ -55,27 +60,56 @@
     <p id="oppdatert">Laster ferske data...</p>
   </header>
 
+  <div id="frost-banner" class="alert-frost">❄️ FROSTVARSEL!</div>
+
   <div class="card">
-    <h2>Epleskurv (48t) <span id="skurv-badge" class="badge">LAV</span></h2>
-    <div class="row"><span class="label">Vær nå:</span><span class="val" id="vaer-na">-</span></div>
-    <div class="row"><span class="label">Risikovurdering:</span><span class="val" id="skurv-risiko">-</span></div>
-    <div class="row"><span class="label">Feltbeskyttelse:</span><span class="val" id="beskyttelse">-</span></div>
-    <div class="row"><span class="label">Første regn:</span><span class="val" id="forste-regn">-</span></div>
+    <h2>Værutsikt & sprøytevinduer (48t)</h2>
+    <div class="chart-wrap">
+      <canvas id="vaerGraf"></canvas>
+    </div>
+    <p class="legend-note">
+      <strong>Grønn bakgrunn:</strong> Godkjent sprøytevindu (opphold, vind ≤ 3 m/s, temp ≥ 6°C og ≥ 3t tørketid).
+      <strong>Stiplet linje:</strong> Vindgrense 3 m/s.
+    </p>
   </div>
 
   <div class="card">
-    <h2>Beste sprøytevinduer før regn</h2>
+    <h2>Epleskurv & beskyttelse <span id="skurv-badge" class="badge">LAV</span></h2>
+    <div class="row"><span class="label">Vær nå:</span><span class="val" id="vaer-na">-</span></div>
+    <div class="row"><span class="label">Skurvrisiko (48t):</span><span class="val" id="skurv-risiko">-</span></div>
+    <div class="row"><span class="label">Feltbeskyttelse / avvasking:</span><span class="val" id="beskyttelse">-</span></div>
+    <div class="row"><span class="label">Første regn:</span><span class="val" id="forste-regn">-</span></div>
+    <div class="row"><span class="label">Froststatus:</span><span class="val" id="frost-status">-</span></div>
+  </div>
+
+  <div class="card">
+    <h2>Beste sprøytevinduer (inkl. tørketid)</h2>
     <ul id="vindu-liste"><li>Laster...</li></ul>
   </div>
 
   <div class="card">
-    <h2>Rognebærmøll & VIPS</h2>
-    <div class="row"><span class="label">Rognebærmøll:</span><span class="val" id="moll-status">-</span></div>
+    <h2>Skadedyr & VIPS</h2>
+    <div class="row"><span class="label">Rognebærmøll (samlet):</span><span class="val" id="moll-status">-</span></div>
+    <div class="row"><span class="label">NIBIO-prognose:</span><span class="val" id="nibio-moll">-</span></div>
+    <div class="row"><span class="label">Eplevikler (kveldstemp):</span><span class="val" id="vikler-status">-</span></div>
     <div class="row"><span class="label">VIPS Kvam (5227):</span><span class="val" id="vips-status">-</span></div>
+    <p class="hint">Se detaljert prognose direkte hos <a href="https://www.vips-landbruk.no/applefruitmoth/" target="_blank">VIPS / NIBIO Rognebærmøllvarsling</a>.</p>
   </div>
 
   <div class="card">
     <h2>Oppdater feltlogg</h2>
+
+    <div class="field">
+      <label for="inp-stadium">Utviklingsstadium (BBCH)</label>
+      <select id="inp-stadium">
+        <option value="vinterhvile">Vinterhvile (varsler pauset)</option>
+        <option value="gronn_spiss">Grønn spiss / museøre</option>
+        <option value="rod_knopp">Rød knopp (frostvarsel aktivt)</option>
+        <option value="blomstring">Blomstring (frostvarsel aktivt)</option>
+        <option value="kart">Kart / fruktutvikling</option>
+        <option value="etter_hosting">Etter høsting (varsler pauset)</option>
+      </select>
+    </div>
 
     <div class="field">
       <label for="inp-dato">Siste sprøyting mot skurv</label>
@@ -88,23 +122,18 @@
     <div class="field">
       <label for="inp-type">Type sprøytemiddel</label>
       <select id="inp-type">
-        <option value="kontakt">Kontaktvirkende (ca. 7 dager beskyttelse)</option>
-        <option value="systemisk">Systemisk (ca. 10 dager beskyttelse)</option>
+        <option value="kontakt">Kontaktvirkende (7 dager / 25 mm regn)</option>
+        <option value="systemisk">Systemisk (10 dager / 40 mm regn)</option>
       </select>
     </div>
 
     <div class="field">
-      <label for="inp-feller">Feromonfeller (snitt antall møll per uke)</label>
-      <input type="number" id="inp-feller" min="0" step="1" placeholder="0" />
-    </div>
-
-    <div class="field">
-      <label for="inp-rogn">Rognebærsetting i terrenget</label>
+      <label for="inp-rogn">Egen observasjon av rognebærsetting</label>
       <select id="inp-rogn">
         <option value="ukjent">Ukjent (ikke vurdert ennå)</option>
-        <option value="lite">Lite rogn (høy fare for angrep på eple)</option>
+        <option value="lite">Lite rogn i lia (høy fare på eple)</option>
         <option value="middels">Middels rogn</option>
-        <option value="mye">Mye rogn</option>
+        <option value="mye">Mye rogn (lav fare på eple)</option>
       </select>
     </div>
 
@@ -117,7 +146,6 @@
         <label for="inp-token">Personal Access Token (lagres kun på denne mobilen)</label>
         <input type="password" id="inp-token" placeholder="github_pat_..." onchange="lagreToken()" />
       </div>
-      <p class="hint">Nøkkelen må ha <strong>Contents: Read and write</strong> på dette repositoryet. Når du lagrer, oppdateres <code>observasjoner.json</code> direkte.</p>
     </details>
 
     <button class="secondary" onclick="lastData()">Oppdater visning nå</button>
@@ -129,32 +157,123 @@
     const API_URL = `https://api.github.com/repos/${user}/${repo}/contents/observasjoner.json`;
     const WORKFLOW_URL = `https://api.github.com/repos/${user}/${repo}/actions/workflows/varsel.yml/dispatches`;
 
+    let chartInstance = null;
     let gjeldendeObs = {
       gaard: "Uppheim",
       hoyde_moh: 34,
+      utviklingsstadium: "vinterhvile",
       siste_sproyting_dato: "2027-04-01",
       sproytemiddel_type: "kontakt",
-      feromonfelle_snitt_per_uke: 0,
       rognebaer_setting: "ukjent"
     };
 
     function settIDag() {
-      const iDag = new Date().toISOString().split("T")[0];
-      document.getElementById("inp-dato").value = iDag;
+      document.getElementById("inp-dato").value = new Date().toISOString().split("T")[0];
     }
 
     function lagreToken() {
-      const val = document.getElementById("inp-token").value.trim();
-      localStorage.setItem("uppheim_gh_token", val);
+      localStorage.setItem("uppheim_gh_token", document.getElementById("inp-token").value.trim());
     }
 
     function lastToken() {
       const lagret = localStorage.getItem("uppheim_gh_token") || "";
       document.getElementById("inp-token").value = lagret;
-      if (!lagret) {
-        document.getElementById("token-box").open = true;
-      }
-      return lagret;
+      if (!lagret) document.getElementById("token-box").open = true;
+    }
+
+    function tegnGraf(grafData) {
+      if (!grafData || grafData.length === 0) return;
+      const ctx = document.getElementById("vaerGraf").getContext("2d");
+      if (chartInstance) chartInstance.destroy();
+
+      const labels = grafData.map(d => d.tid);
+      const temps = grafData.map(d => d.temp);
+      const vind = grafData.map(d => d.vind);
+      const nedbor = grafData.map(d => d.nedbor);
+      const vindGrense = grafData.map(() => 3.0);
+
+      // Plugin for å tegne grønn bakgrunn bak godkjente sprøytevinduer
+      const vinduPlugin = {
+        id: "vinduBakgrunn",
+        beforeDraw(chart) {
+          const { ctx, chartArea: { top, bottom }, scales: { x } } = chart;
+          ctx.save();
+          ctx.fillStyle = "rgba(43, 138, 62, 0.16)";
+          const bredde = x.width / grafData.length;
+          grafData.forEach((d, i) => {
+            if (d.godkjent) {
+              const xPos = x.getPixelForIndex(i) - bredde / 2;
+              ctx.fillRect(xPos, top, bredde, bottom - top);
+            }
+          });
+          ctx.restore();
+        }
+      };
+
+      chartInstance = new Chart(ctx, {
+        data: {
+          labels,
+          datasets: [
+            {
+              type: "bar",
+              label: "Nedbør (mm)",
+              data: nedbor,
+              backgroundColor: "rgba(37, 99, 235, 0.55)",
+              yAxisID: "y",
+              order: 3
+            },
+            {
+              type: "line",
+              label: "Vind (m/s)",
+              data: vind,
+              borderColor: "#ea580c",
+              backgroundColor: "#ea580c",
+              borderWidth: 2,
+              pointRadius: 0,
+              tension: 0.3,
+              yAxisID: "y",
+              order: 2
+            },
+            {
+              type: "line",
+              label: "Maks vind (3 m/s)",
+              data: vindGrense,
+              borderColor: "rgba(234, 88, 12, 0.45)",
+              borderDash: [4, 4],
+              borderWidth: 1.5,
+              pointRadius: 0,
+              yAxisID: "y",
+              order: 4
+            },
+            {
+              type: "line",
+              label: "Temp (°C)",
+              data: temps,
+              borderColor: "#1b4332",
+              backgroundColor: "#1b4332",
+              borderWidth: 2,
+              pointRadius: 0,
+              tension: 0.3,
+              yAxisID: "y1",
+              order: 1
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } }
+          },
+          scales: {
+            x: { ticks: { maxTicksLimit: 8, font: { size: 10 } } },
+            y: { position: "left", beginAtZero: true, title: { display: true, text: "mm / m/s", font: { size: 10 } } },
+            y1: { position: "right", grid: { drawOnChartArea: false }, title: { display: true, text: "°C", font: { size: 10 } } }
+          }
+        },
+        plugins: [vinduPlugin]
+      });
     }
 
     async function lastData() {
@@ -172,8 +291,19 @@
           document.getElementById("skurv-risiko").textContent = s.skurv_risiko;
           document.getElementById("beskyttelse").textContent = s.beskyttelse_tekst;
           document.getElementById("forste-regn").textContent = s.forste_regn;
+          document.getElementById("frost-status").textContent = s.frost_tekst || "-";
           document.getElementById("moll-status").textContent = s.moll_status;
+          document.getElementById("nibio-moll").textContent = s.nibio_moll || "-";
+          document.getElementById("vikler-status").textContent = s.eplevikler_status || "-";
           document.getElementById("vips-status").textContent = s.vips_status;
+
+          const frostBanner = document.getElementById("frost-banner");
+          if (s.frost_fare) {
+            frostBanner.textContent = `❄️ ${s.frost_tekst}`;
+            frostBanner.style.display = "block";
+          } else {
+            frostBanner.style.display = "none";
+          }
 
           const badge = document.getElementById("skurv-badge");
           if (s.skurv_risiko.includes("HOY")) {
@@ -196,20 +326,22 @@
               ul.appendChild(li);
             });
           } else {
-            ul.innerHTML = "<li>Ingen rolige dag/kveldsvinduer før regn</li>";
+            ul.innerHTML = "<li>Ingen vinduer med minst 3 timer tørketid neste 48t</li>";
           }
+
+          if (s.graf_data) tegnGraf(s.graf_data);
         }
 
         if (obsRes.ok) {
           const o = await obsRes.json();
           gjeldendeObs = o;
+          document.getElementById("inp-stadium").value = o.utviklingsstadium || "vinterhvile";
           document.getElementById("inp-dato").value = o.siste_sproyting_dato || "";
           document.getElementById("inp-type").value = o.sproytemiddel_type || "kontakt";
-          document.getElementById("inp-feller").value = o.feromonfelle_snitt_per_uke ?? 0;
           document.getElementById("inp-rogn").value = o.rognebaer_setting || "ukjent";
         }
       } catch (err) {
-        document.getElementById("oppdatert").textContent = "Venter på første kjøring av varsel.py...";
+        document.getElementById("oppdatert").textContent = "Venter på oppdatert status.json...";
       }
     }
 
@@ -231,26 +363,22 @@
       statusEl.textContent = "Lagrer til GitHub...";
 
       try {
-        // 1. Hent nåværende fil-SHA fra GitHub
         const getRes = await fetch(API_URL, {
           headers: { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json" }
         });
         if (!getRes.ok) throw new Error("Kunne ikke lese fil (sjekk at nøkkelen har Contents-tilgang).");
         const fileData = await getRes.json();
 
-        // 2. Bygg oppdatert JSON
         const nyObs = {
           ...gjeldendeObs,
+          utviklingsstadium: document.getElementById("inp-stadium").value,
           siste_sproyting_dato: document.getElementById("inp-dato").value,
           sproytemiddel_type: document.getElementById("inp-type").value,
-          feromonfelle_snitt_per_uke: Number(document.getElementById("inp-feller").value) || 0,
           rognebaer_setting: document.getElementById("inp-rogn").value
         };
 
-        const jsonStr = JSON.stringify(nyObs, null, 2);
-        const encoded = btoa(unescape(encodeURIComponent(jsonStr)));
+        const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(nyObs, null, 2))));
 
-        // 3. Lagre oppdatert observasjoner.json
         const putRes = await fetch(API_URL, {
           method: "PUT",
           headers: {
@@ -265,9 +393,8 @@
           })
         });
 
-        if (!putRes.ok) throw new Error("Lagring feilet (sjekk at nøkkelen har Read and write på Contents).");
+        if (!putRes.ok) throw new Error("Lagring feilet (sjekk Contents Read/Write-tilgang).");
 
-        // 4. Prøv å starte ny beregning i bakgrunnen (hvis Actions-tillatelse er gitt)
         fetch(WORKFLOW_URL, {
           method: "POST",
           headers: {
@@ -279,7 +406,7 @@
         }).catch(() => {});
 
         statusEl.style.color = "#2b8a3e";
-        statusEl.textContent = "Lagret! Ny beregning starter i bakgrunnen (tar ca. 20 sek).";
+        statusEl.textContent = "Lagret! Ny beregning og graf oppdateres om ca. 20 sek.";
       } catch (err) {
         statusEl.style.color = "#c92a2a";
         statusEl.textContent = err.message;
